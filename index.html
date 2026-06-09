@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador Financiero - E/S Zapotal</title>
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <!-- Babel para compilar JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind Config for Theme customization -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#fff7ed',
+                            100: '#ffedd5',
+                            500: '#f97316', // Primax Orange
+                            600: '#ea580c',
+                            900: '#7c2d12',
+                        },
+                        diesel: '#0284c7', // Deep blue
+                        extra: '#10b981',  // Green
+                        super: '#a855f7',  // Purple
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #0f172a;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+    </style>
+</head>
+<body class="text-slate-100 antialiased min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo } = React;
+
+        // Custom Inline SVG Icons for premium styling and zero dependencies
+        const Icons = {
+            TrendingUp: () => (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
+            ),
+            TrendingDown: () => (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M13 17h8m0 0v-8m0 8l-8-8-4 4-6-6" /></svg>
+            ),
+            Dollar: () => (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            ),
+            Truck: () => (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" /><path strokeLinecap="round" strokeLinejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l2.414 2.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" /></svg>
+            ),
+            Settings: () => (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+            ),
+            Refresh: () => (
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 8H17" /></svg>
+            ),
+            Store: () => (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
+            ),
+            Shield: () => (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.952 11.952 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+            ),
+            Alert: () => (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+            )
+        };
+
+        // Utility formatting functions in global scope
+        const formatUSD = (val) => {
+            return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
+        };
+
+        const formatNumber = (val) => {
+            return new Intl.NumberFormat('en-US').format(Math.round(val));
+        };
+
+        function App() {
+            // Interactive States
+            const [volume, setVolume] = useState(69371); // Volumen promedio real
+            const [dieselRatio, setDieselRatio] = useState(52); // % Diésel Premium
+            const [superRatio, setSuperRatio] = useState(3); // % Gasolina Súper (Faltaba en mix)
+            
+            // Costes Variables
+            const [arriendo, setArriendo] = useState(0.05); // $/gal variable con dueño
+            const [flete, setFlete] = useState(0.015); // $/gal (Calibrado a $0.015 costo real Zapotal)
+            const [mermas, setMermas] = useState(0.008); // $/gal mecatrónico optimizado
+            const [mantenimiento, setMantenimiento] = useState(0.004); // $/gal
+            
+            // Corrección de tarjetas solicitada por el usuario
+            const [tarjetasComision, setTarjetasComision] = useState(1.2); // Tasa de comisión %
+            const [tarjetaPorcentajeVentas, setTarjetaPorcentajeVentas] = useState(30); // % de ventas cobradas con tarjeta
+            
+            // Retail
+            const [tiendaUtilidad, setTiendaUtilidad] = useState(2500); 
+
+            // Fixed costs (OPEX)
+            const [nominaExterna, setNominaExterna] = useState(7500); // 11 personas externas + IESS
+            const [nominaSocios, setNominaSocios] = useState(3275); // 4 socios ejecutivos
+            const [serviciosSeguros, setServiciosSeguros] = useState(1300);
+
+            const [calculationScheme, setCalculationScheme] = useState('cuadro'); // 'cuadro' vs 'arch'
+            const [viewMode, setViewMode] = useState('neto'); // 'neto' (Sin IVA) vs 'flujo' (Con IVA)
+
+            const ivaRate = 0.15; // IVA Ecuador 15%
+            const primaxCommissionRatio = 0.10; // 10% Primax / 90% Estación
+
+            // Real ARCH 2026 Prices (Automotriz con IVA)
+            const extraPvp = 3.164000;
+            const extraTerminalWithIva = 2.944907; 
+            
+            const dieselPvp = 3.103000; // Corregido según ARCH real
+            const dieselTerminalWithIva = 2.954602;
+
+            const superPvp = 4.100000; // Súper promedio en pista
+            const superTerminalWithIva = 3.475240; 
+
+            // Calculations based on selections
+            const calculations = useMemo(() => {
+                // Specific volumes dynamically adjusting with Súper
+                const dieselVol = volume * (dieselRatio / 100);
+                const superVol = volume * (superRatio / 100);
+                const extraVol = Math.max(0, volume - dieselVol - superVol);
+
+                let uNetExtraPerGal = 0;
+                let uNetDieselPerGal = 0;
+                let uNetSuperPerGal = 0;
+
+                let uWithIvaExtraPerGal = 0;
+                let uWithIvaDieselPerGal = 0;
+                let uWithIvaSuperPerGal = 0;
+
+                if (calculationScheme === 'arch') {
+                    // ARCH Teórico Margins
+                    const margenExtraTotalWithIva = extraPvp - extraTerminalWithIva;
+                    const margenDieselTotalWithIva = dieselPvp - dieselTerminalWithIva;
+                    const margenSuperTotalWithIva = superPvp - superTerminalWithIva;
+
+                    uWithIvaExtraPerGal = margenExtraTotalWithIva * (1 - primaxCommissionRatio);
+                    uWithIvaDieselPerGal = margenDieselTotalWithIva * (1 - primaxCommissionRatio);
+                    uWithIvaSuperPerGal = margenSuperTotalWithIva * (1 - primaxCommissionRatio);
+
+                    uNetExtraPerGal = uWithIvaExtraPerGal / (1 + ivaRate);
+                    uNetDieselPerGal = uWithIvaDieselPerGal / (1 + ivaRate);
+                    uNetSuperPerGal = uWithIvaSuperPerGal / (1 + ivaRate);
+                } else {
+                    // Cuadro Recibido (Valores Netos sin IVA reales)
+                    uNetExtraPerGal = 0.144427; 
+                    uNetDieselPerGal = 0.115595;
+                    uNetSuperPerGal = 0.487949; // Añadido valor exacto de súper
+
+                    uWithIvaExtraPerGal = uNetExtraPerGal * (1 + ivaRate);
+                    uWithIvaDieselPerGal = uNetDieselPerGal * (1 + ivaRate);
+                    uWithIvaSuperPerGal = uNetSuperPerGal * (1 + ivaRate);
+                }
+
+                // Choose margins based on View Mode
+                const extraMarginUsed = viewMode === 'neto' ? uNetExtraPerGal : uWithIvaExtraPerGal;
+                const dieselMarginUsed = viewMode === 'neto' ? uNetDieselPerGal : uWithIvaDieselPerGal;
+                const superMarginUsed = viewMode === 'neto' ? uNetSuperPerGal : uWithIvaSuperPerGal;
+
+                // Gross Combustibles Revenues
+                const grossIncomeExtra = extraVol * extraMarginUsed;
+                const grossIncomeDiesel = dieselVol * dieselMarginUsed;
+                const grossIncomeSuper = superVol * superMarginUsed;
+                const grossCombustibles = grossIncomeExtra + grossIncomeDiesel + grossIncomeSuper;
+
+                const margenPonderadoCombustible = volume > 0 ? grossCombustibles / volume : 0;
+
+                // Sales values to calculate card commission CORRECTLY (not over flat volume)
+                const extraSalesValue = extraVol * extraPvp;
+                const dieselSalesValue = dieselVol * dieselPvp;
+                const superSalesValue = superVol * superPvp;
+                const totalSalesValue = extraSalesValue + dieselSalesValue + superSalesValue;
+
+                // Variable Costs
+                const costArriendo = volume * arriendo;
+                const costFlete = volume * flete;
+                const costMermas = volume * mermas;
+                const costMantenimiento = volume * mantenimiento;
+                
+                // CORRECTED commission: Only on the percentage of card sales over total monetary sales value
+                const costTarjetas = totalSalesValue * (tarjetasComision / 100) * (tarjetaPorcentajeVentas / 100);
+
+                const totalVariableCosts = costArriendo + costFlete + costMermas + costTarjetas + costMantenimiento;
+                const variableCostPerGalon = volume > 0 ? totalVariableCosts / volume : 0;
+
+                const totalFixedCosts = nominaExterna + nominaSocios + serviciosSeguros;
+
+                // Net Profit calculation
+                const totalInflow = grossCombustibles + tiendaUtilidad;
+                const netProfit = totalInflow - totalVariableCosts - totalFixedCosts;
+
+                // Break-even point
+                const unitMarginNet = margenPonderadoCombustible - variableCostPerGalon;
+                const breakEvenGalons = unitMarginNet > 0 
+                    ? Math.max(0, (totalFixedCosts - tiendaUtilidad) / unitMarginNet)
+                    : 0;
+
+                // Capital required per tank (10k galons)
+                const cashRequiredDieselTank = 10000 * dieselTerminalWithIva;
+                const cashRequiredExtraTank = 10000 * extraTerminalWithIva;
+                const cashRequiredSuperTank = 10000 * superTerminalWithIva;
+
+                return {
+                    dieselVol,
+                    extraVol,
+                    superVol,
+                    uNetExtraPerGal,
+                    uNetDieselPerGal,
+                    uNetSuperPerGal,
+                    uWithIvaExtraPerGal,
+                    uWithIvaDieselPerGal,
+                    uWithIvaSuperPerGal,
+                    grossIncomeExtra,
+                    grossIncomeDiesel,
+                    grossIncomeSuper,
+                    grossCombustibles,
+                    margenPonderadoCombustible,
+                    totalVariableCosts,
+                    variableCostPerGalon,
+                    totalFixedCosts,
+                    netProfit,
+                    breakEvenGalons,
+                    unitMarginNet,
+                    cashRequiredDieselTank,
+                    cashRequiredExtraTank,
+                    cashRequiredSuperTank,
+                    totalSalesValue
+                };
+            }, [volume, dieselRatio, superRatio, arriendo, flete, mermas, tarjetasComision, tarjetaPorcentajeVentas, mantenimiento, tiendaUtilidad, nominaExterna, nominaSocios, serviciosSeguros, calculationScheme, viewMode]);
+
+            // Seasonal calculation using exact Petroecuador despachos
+            const seasonalData = useMemo(() => {
+                const historicalMonths = [
+                    { name: 'Ene', diesel: 31744, extra: 31680 },
+                    { name: 'Feb', diesel: 29760, extra: 27720 },
+                    { name: 'Mar', diesel: 27776, extra: 29700 },
+                    { name: 'Abr', diesel: 31744, extra: 31680 },
+                    { name: 'May', diesel: 34720, extra: 34650 },
+                    { name: 'Jun', diesel: 36704, extra: 32670 },
+                    { name: 'Jul', diesel: 45632, extra: 37620 },
+                    { name: 'Ago', diesel: 35712, extra: 31680 },
+                    { name: 'Sep', diesel: 38688, extra: 34650 },
+                    { name: 'Oct', diesel: 36704, extra: 34650 },
+                    { name: 'Nov', diesel: 43648, extra: 37620 },
+                    { name: 'Dic', diesel: 39667, extra: 35622 }
+                ];
+
+                return historicalMonths.map(m => {
+                    const superVolMonth = (m.diesel + m.extra) * (superRatio / 100);
+                    const totalVol = m.diesel + m.extra + superVolMonth;
+
+                    let uExtra = 0;
+                    let uDiesel = 0;
+                    let uSuper = 0;
+
+                    if (calculationScheme === 'arch') {
+                        const mExtraWithIva = (extraPvp - extraTerminalWithIva) * (1 - primaxCommissionRatio);
+                        const mDieselWithIva = (dieselPvp - dieselTerminalWithIva) * (1 - primaxCommissionRatio);
+                        const mSuperWithIva = (superPvp - superTerminalWithIva) * (1 - primaxCommissionRatio);
+
+                        uExtra = viewMode === 'neto' ? (mExtraWithIva / (1 + ivaRate)) : mExtraWithIva;
+                        uDiesel = viewMode === 'neto' ? (mDieselWithIva / (1 + ivaRate)) : mDieselWithIva;
+                        uSuper = viewMode === 'neto' ? (mSuperWithIva / (1 + ivaRate)) : mSuperWithIva;
+                    } else {
+                        const mExtraNet = 0.144427;
+                        const mDieselNet = 0.115595;
+                        const mSuperNet = 0.487949;
+
+                        uExtra = viewMode === 'neto' ? mExtraNet : (mExtraNet * (1 + ivaRate));
+                        uDiesel = viewMode === 'neto' ? mDieselNet : (mDieselNet * (1 + ivaRate));
+                        uSuper = viewMode === 'neto' ? mSuperNet : (mSuperNet * (1 + ivaRate));
+                    }
+
+                    const monthlyRevenues = (m.extra * uExtra) + (m.diesel * uDiesel) + (superVolMonth * uSuper) + tiendaUtilidad;
+
+                    // Variable costs
+                    const costArriendo = totalVol * arriendo;
+                    const costFlete = totalVol * flete;
+                    const costMermas = totalVol * mermas;
+                    const costMantenimiento = totalVol * mantenimiento;
+                    
+                    const monthlySalesVal = (m.extra * extraPvp) + (m.diesel * dieselPvp) + (superVolMonth * superPvp);
+                    const costTarjetas = monthlySalesVal * (tarjetasComision / 100) * (tarjetaPorcentajeVentas / 100);
+                    
+                    const monthlyVariables = costArriendo + costFlete + costMermas + costTarjetas + costMantenimiento;
+
+                    // Fixed costs
+                    const monthlyFixed = nominaExterna + nominaSocios + serviciosSeguros;
+
+                    const profit = monthlyRevenues - monthlyVariables - monthlyFixed;
+
+                    return {
+                        name: m.name,
+                        total: totalVol,
+                        profit: profit
+                    };
+                });
+            }, [calculationScheme, viewMode, arriendo, flete, mermas, tarjetasComision, tarjetaPorcentajeVentas, mantenimiento, tiendaUtilidad, nominaExterna, nominaSocios, serviciosSeguros, superRatio]);
+
+            return (
+                <div className="min-h-screen flex flex-col">
+                    {/* Header */}
+                    <header className="bg-slate-900 border-b border-slate-800 px-6 py-4 flex flex-col md:flex-row items-center justify-between gap-4 sticky top-0 z-50">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-brand-500 flex items-center justify-center font-extrabold text-white text-xl shadow-lg shadow-brand-500/20">
+                                PX
+                            </div>
+                            <div>
+                                <h1 className="text-lg font-bold text-white flex items-center gap-2">
+                                    Simulador Financiero E/S Zapotal
+                                    <span className="text-xs font-semibold px-2 py-0.5 rounded bg-brand-500/20 text-brand-500 border border-brand-500/30">Versión 2.0</span>
+                                </h1>
+                                <p className="text-xs text-slate-400">Modelo de Negocio S.A.S. con Gasolina Súper e IVA Calibrado</p>
+                            </div>
+                        </div>
+
+                        {/* Configuration Controls */}
+                        <div className="flex flex-wrap gap-2 items-center">
+                            {/* Scheme Toggle */}
+                            <div className="flex bg-slate-800 p-1 rounded-lg border border-slate-700/60 text-[10px] font-bold">
+                                <button 
+                                    onClick={() => setCalculationScheme('cuadro')}
+                                    className={`px-2.5 py-1 rounded transition-colors ${calculationScheme === 'cuadro' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}
+                                >
+                                    Cuadro Real
+                                </button>
+                                <button 
+                                    onClick={() => setCalculationScheme('arch')}
+                                    className={`px-2.5 py-1 rounded transition-colors ${calculationScheme === 'arch' ? 'bg-brand-500 text-white' : 'text-slate-400 hover:text-slate-200'}`}
+                                >
+                                    Teórico ARCH
+                                </button>
+                            </div>
+
+                            {/* View Mode Toggle */}
+                            <div className="flex bg-slate-800 p-1 rounded-lg border border-slate-700/60 text-[10px] font-bold">
+                                <button 
+                                    onClick={() => setViewMode('neto')}
+                                    className={`px-2.5 py-1 rounded transition-colors ${viewMode === 'neto' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}
+                                >
+                                    Utilidad (Sin IVA)
+                                </button>
+                                <button 
+                                    onClick={() => setViewMode('flujo')}
+                                    className={`px-2.5 py-1 rounded transition-colors ${viewMode === 'flujo' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}
+                                >
+                                    Flujo (Con IVA)
+                                </button>
+                            </div>
+
+                            {/* Presets */}
+                            <div className="flex bg-slate-800 p-1 rounded-lg border border-slate-700/60 text-[10px] font-bold gap-1">
+                                <button 
+                                    onClick={() => applyPreset('pesimista')}
+                                    className="px-2 py-1 rounded text-amber-500 hover:bg-slate-700"
+                                >
+                                    Piso (60k)
+                                </button>
+                                <button 
+                                    onClick={() => applyPreset('actual')}
+                                    className="px-2 py-1 rounded text-slate-100 hover:bg-slate-700"
+                                >
+                                    Histórico (69.3k)
+                                </button>
+                                <button 
+                                    onClick={() => applyPreset('meta')}
+                                    className="px-2 py-1 rounded text-emerald-500 hover:bg-slate-700"
+                                >
+                                    Meta (150k)
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Main Layout Grid */}
+                    <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-6 overflow-hidden">
+                        
+                        {/* LEFT: Controls (Sliders & Inputs) */}
+                        <aside className="lg:col-span-5 bg-slate-900/60 rounded-2xl border border-slate-800 p-6 space-y-6 overflow-y-auto max-h-[calc(100vh-120px)] backdrop-blur-sm">
+                            <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
+                                <span className="p-1.5 rounded bg-brand-500/15 text-brand-500"><Icons.Settings /></span>
+                                <h2 className="text-sm font-bold uppercase tracking-wider text-slate-300">Variables de Simulación</h2>
+                            </div>
+
+                            {/* Section: Volumes */}
+                            <div className="space-y-4">
+                                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest border-l-2 border-brand-500 pl-2">Volúmenes y Mix</h3>
+                                
+                                <div className="space-y-2">
+                                    <div className="flex justify-between text-xs font-semibold">
+                                        <label className="text-slate-300">Volumen Mensual Despachado</label>
+                                        <span className="text-brand-500 text-sm font-bold">{formatNumber(volume)} Galones</span>
+                                    </div>
+                                    <input 
+                                        type="range" 
+                                        min="30000" 
+                                        max="220000" 
+                                        step="2000"
+                                        value={volume}
+                                        onChange={(e) => setVolume(Number(e.target.value))}
+                                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-brand-500"
+                                    />
+                                </div>
+
+                                <div className="space-y-2">
+                                    <div className="flex justify-between text-xs font-semibold">
+                                        <label className="text-slate-300">Mix de Venta: % Diésel Premium</label>
+                                        <span className="text-diesel text-sm font-bold">{dieselRatio}%</span>
+                                    </div>
+                                    <input 
+                                        type="range" 
+                                        min="20" 
+                                        max="80" 
+                                        step="1"
+                                        value={dieselRatio}
+                                        onChange={(e) => setDieselRatio(Number(e.target.value))}
+                                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-diesel"
+                                    />
+                                </div>
+
+                                <div className="space-y-2">
+                                    <div className="flex justify-between text-xs font-semibold">
+                                        <label className="text-slate-300">Mix de Venta: % Gasolina Súper</label>
+                                        <span className="text-super text-sm font-bold">{superRatio}%</span>
+                                    </div>
+                                    <input 
+                                        type="range" 
+                                        min="0" 
+                                        max="20" 
+                                        step="1"
+                                        value={superRatio}
+                                        onChange={(e) => setSuperRatio(Number(e.target.value))}
+                                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-super"
+                                    />
+                                    <p className="text-[10px] text-slate-400">Restante ({100 - dieselRatio - superRatio}%) se asigna automáticamente a Gasolina Extra.</p>
+                                </div>
+                            </div>
+
+                            {/* Section: Costes Variables */}
+                            <div className="space-y-4 pt-2">
+                                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest border-l-2 border-amber-500 pl-2">Costes Variables (por Galón)</h3>
+                                
+                                <div className="space-y-3">
+                                    {/* Arriendo slider */}
+                                    <div className="space-y-1">
+                                        <div className="flex justify-between text-xs">
+                                            <span className="text-slate-300">Renta Variable (Dueño)</span>
+                                            <span className="text-amber-500 font-bold">${arriendo.toFixed(3)} / gal</span>
+                                        </div>
+                                        <input 
+                                            type="range" 
+                                            min="0.02" 
+                                            max="0.06" 
+                                            step="0.005"
+                                            value={arriendo}
+                                            onChange={(e) => setArriendo(Number(e.target.value))}
+                                            className="w-full h-1 bg-slate-800 rounded accent-amber-500"
+                                        />
+                                    </div>
+
+                                    {/* Flete slider */}
+                                    <div className="space-y-1">
+                                        <div className="flex justify-between text-xs">
+                                            <span className="text-slate-300">Flete / Transporte (Tanquero)</span>
+                                            <span className="text-amber-500 font-bold">${flete.toFixed(3)} / gal</span>
+                                        </div>
+                                        <input 
+                                            type="range" 
+                                            min="0.008" 
+                                            max="0.035" 
+                                            step="0.001"
+                                            value={flete}
+                                            onChange={(e) => setFlete(Number(e.target.value))}
+                                            className="w-full h-1 bg-slate-800 rounded accent-amber-500"
+                                        />
+                                    </div>
+
+                                    {/* Mermas slider */}
+                                    <div className="space-y-1">
+                                        <div className="flex justify-between text-xs">
+                                            <span className="text-slate-300">Mermas físicas por evaporación</span>
+                                            <span className="text-amber-500 font-bold">${mermas.toFixed(3)} / gal</span>
+                                        </div>
+                                        <input 
+                                            type="range" 
+                                            min="0.003" 
+                                            max="0.015" 
+                                            step="0.001"
+                                            value={mermas}
+                                            onChange={(e) => setMermas(Number(e.target.value))}
+                                            className="w-full h-1 bg-slate-800 rounded accent-amber-500"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Section: Tarjetas (Corrección Crítica) */}
+                            <div className="space-y-4 pt-2">
+                                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest border-l-2 border-rose-500 pl-2">Comisiones Bancarias</h3>
+                                
+                                <div className="space-y-3 bg-slate-950/40 p-4 rounded-xl border border-slate-800">
+                                    <div className="space-y-1">
+                                        <div className="flex justify-between text-xs">
+                                            <span className="text-slate-300">% de ventas con Tarjeta / App</span>
+                                            <span className="text-rose-400 font-bold">{tarjetaPorcentajeVentas}%</span>
+                                        </div>
+                                        <input 
+                                            type="range" 
+                                            min="0" 
+                                            max="100" 
+                                            step="5"
+                                            value={tarjetaPorcentajeVentas}
+                                            onChange={(e) => setTarjetaPorcentajeVentas(Number(e.target.value))}
+                                            className="w-full h-1 bg-slate-800 rounded accent-rose-500"
+                                        />
+                                        <p className="text-[10px] text-slate-400 italic">El {100 - tarjetaPorcentajeVentas}% restante (Efectivo/Transferencia) tiene 0% comisión.</p>
+                                    </div>
+
+                                    <div className="space-y-1">
+                                        <div className="flex justify-between text-xs">
+                                            <span className="text-slate-300">Tasa de Comisión Tarjeta</span>
+                                            <span className="text-rose-400 font-bold">{tarjetasComision.toFixed(2)}%</span>
+                                        </div>
+                                        <input 
+                                            type="range" 
+                                            min="1.0" 
+                                            max="3.0" 
+                                            step="0.1"
+                                            value={tarjetasComision}
+                                            onChange={(e) => setTarjetasComision(Number(e.target.value))}
+                                            className="w-full h-1 bg-slate-800 rounded accent-rose-500"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Section: Costes Fijos */}
+                            <div className="space-y-4 pt-2">
+                                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest border-l-2 border-indigo-500 pl-2">Costes Fijos y No-Combustible</h3>
+                                
+                                <div className="space-y-3">
+                                    <div className="flex justify-between items-center text-xs">
+                                        <label className="text-slate-300">Utilidad Neta Minimarket / Restaurante</label>
+                                        <span className="text-indigo-400 font-bold">${tiendaUtilidad}</span>
+                                    </div>
+                                    <input 
+                                        type="range" 
+                                        min="0" 
+                                        max="8000" 
+                                        step="100"
+                                        value={tiendaUtilidad}
+                                        onChange={(e) => setTiendaUtilidad(Number(e.target.value))}
+                                        className="w-full h-1 bg-slate-800 rounded accent-indigo-500"
+                                    />
+
+                                    <div className="grid grid-cols-3 gap-3 pt-1">
+                                        <div className="bg-slate-950/60 p-2 rounded-lg border border-slate-800/80">
+                                            <span className="text-[9px] text-slate-400 block font-medium">Nómina Ext.</span>
+                                            <input 
+                                                type="number" 
+                                                value={nominaExterna} 
+                                                onChange={(e) => setNominaExterna(Math.max(0, Number(e.target.value)))}
+                                                className="w-full bg-transparent text-xs font-bold text-indigo-400 focus:outline-none pt-0.5"
+                                            />
+                                        </div>
+                                        <div className="bg-slate-950/60 p-2 rounded-lg border border-slate-800/80">
+                                            <span className="text-[9px] text-slate-400 block font-medium">Nómina Socios</span>
+                                            <input 
+                                                type="number" 
+                                                value={nominaSocios} 
+                                                onChange={(e) => setNominaSocios(Math.max(0, Number(e.target.value)))}
+                                                className="w-full bg-transparent text-xs font-bold text-indigo-400 focus:outline-none pt-0.5"
+                                            />
+                                        </div>
+                                        <div className="bg-slate-950/60 p-2 rounded-lg border border-slate-800/80">
+                                            <span className="text-[9px] text-slate-400 block font-medium">Serv. & Seg.</span>
+                                            <input 
+                                                type="number" 
+                                                value={serviciosSeguros} 
+                                                onChange={(e) => setServiciosSeguros(Math.max(0, Number(e.target.value)))}
+                                                className="w-full bg-transparent text-xs font-bold text-indigo-400 focus:outline-none pt-0.5"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </aside>
+
+                        {/* RIGHT: Visualizations & Output KPI */}
+                        <main className="lg:col-span-7 space-y-6 overflow-y-auto max-h-[calc(100vh-120px)] pr-1">
+                            
+                            {/* Key KPI Indicators */}
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                {/* Profit Card */}
+                                <div className={`p-4 rounded-2xl border ${calculations.netProfit >= 0 ? 'bg-emerald-950/20 border-emerald-500/30 shadow-emerald-500/5' : 'bg-rose-950/20 border-rose-500/30 shadow-rose-500/5'} flex flex-col justify-between h-28 relative overflow-hidden transition-all shadow-md`}>
+                                    <div>
+                                        <span className="text-[10px] font-bold text-slate-400 block uppercase tracking-wider">
+                                            {viewMode === 'neto' ? 'Utilidad Neta (Sin IVA)' : 'Flujo Mensual (Con IVA)'}
+                                        </span>
+                                        <span className={`text-xl md:text-2xl font-black mt-1 block ${calculations.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                            {formatUSD(calculations.netProfit)}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 mt-2 z-10">
+                                        <span className={`p-1 rounded-md text-xs font-semibold flex items-center gap-1 ${calculations.netProfit >= 0 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'}`}>
+                                            {calculations.netProfit >= 0 ? <Icons.TrendingUp /> : <Icons.TrendingDown />}
+                                            {calculations.netProfit >= 0 ? 'Ganancia' : 'Déficit'}
+                                        </span>
+                                    </div>
+                                    <span className="absolute right-2 bottom-2 text-slate-800/10 pointer-events-none transform translate-x-3 translate-y-3"><Icons.Dollar /></span>
+                                </div>
+
+                                {/* Margen Bruto */}
+                                <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-col justify-between h-28 shadow-sm">
+                                    <div>
+                                        <span className="text-[10px] font-bold text-slate-400 block uppercase tracking-wider">Margen Combustibles</span>
+                                        <span className="text-lg md:text-xl font-bold text-slate-200 mt-1 block">
+                                            {formatUSD(calculations.grossCombustibles)}
+                                        </span>
+                                        <span className="text-[10px] text-slate-400 block font-semibold mt-0.5">
+                                            Margen ponderado/gal: ${(calculations.margenPonderadoCombustible).toFixed(3)}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                {/* Coste Variable Total */}
+                                <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-col justify-between h-28 shadow-sm">
+                                    <div>
+                                        <span className="text-[10px] font-bold text-slate-400 block uppercase tracking-wider">Costo Variable Pista</span>
+                                        <span className="text-lg md:text-xl font-bold text-amber-400 mt-1 block">
+                                            {formatUSD(calculations.totalVariableCosts)}
+                                        </span>
+                                        <span className="text-[10px] text-slate-400 block font-semibold mt-0.5">
+                                            Equivale a: ${(calculations.variableCostPerGalon).toFixed(3)} / gal
+                                        </span>
+                                    </div>
+                                </div>
+
+                                {/* Coste Fijo Total */}
+                                <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-col justify-between h-28 shadow-sm">
+                                    <div>
+                                        <span className="text-[10px] font-bold text-slate-400 block uppercase tracking-wider">Costo Fijo (OPEX)</span>
+                                        <span className="text-lg md:text-xl font-bold text-indigo-400 mt-1 block">
+                                            {formatUSD(calculations.totalFixedCosts)}
+                                        </span>
+                                        <span className="text-[10px] text-slate-400 block font-semibold mt-0.5">
+                                            Nómina Total: {formatUSD(nominaExterna + nominaSocios)}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Liquidity Warn Widget & Point of Break-Even */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                {/* Capital Prepay requirement widget */}
+                                <div className="p-5 bg-gradient-to-br from-slate-900 to-slate-950 rounded-2xl border border-rose-500/20 space-y-4">
+                                    <div>
+                                        <h3 className="text-xs font-bold text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
+                                            <Icons.Alert /> Flujo de Compra de Combustible
+                                        </h3>
+                                        <p className="text-[11px] text-slate-400 leading-normal mt-1">
+                                            EP Petroecuador exige el **prepago de contado** por transferencia antes del despacho de los tanqueros de 10,000 galones.
+                                        </p>
+                                    </div>
+
+                                    <div className="grid grid-cols-3 gap-2 text-center">
+                                        <div className="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
+                                            <span className="text-[9px] text-slate-400 block font-semibold uppercase">DIÉSEL (10k)</span>
+                                            <span className="text-xs font-bold text-blue-400 block mt-1">
+                                                {formatUSD(calculations.cashRequiredDieselTank)}
+                                            </span>
+                                        </div>
+                                        <div className="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
+                                            <span className="text-[9px] text-slate-400 block font-semibold uppercase">EXTRA (10k)</span>
+                                            <span className="text-xs font-bold text-emerald-400 block mt-1">
+                                                {formatUSD(calculations.cashRequiredExtraTank)}
+                                            </span>
+                                        </div>
+                                        <div className="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
+                                            <span className="text-[9px] text-slate-400 block font-semibold uppercase">SÚPER (10k)</span>
+                                            <span className="text-xs font-bold text-purple-400 block mt-1">
+                                                {formatUSD(calculations.cashRequiredSuperTank)}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <p className="text-[10px] text-slate-400 leading-relaxed italic bg-rose-500/5 p-2 rounded-lg border border-rose-500/10">
+                                        <strong>Regla de Oro en Zapotal:</strong> El inventario inicial de $34,000 USD solo cubre un autotanque de Diésel/Extra a la vez. No se puede fiar en pista; el cobro diario es la vida del negocio.
+                                    </p>
+                                </div>
+
+                                {/* Break-Even Point progress */}
+                                <div className="p-6 bg-slate-900/60 rounded-2xl border border-slate-800 flex flex-col justify-between space-y-4">
+                                    <div>
+                                        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 mb-1">
+                                            <Icons.TrendingUp /> Punto de Equilibrio Calibrado
+                                        </h3>
+                                        <p className="text-xs text-slate-400">Volumen mínimo mensual para cubrir costos fijos y nómina</p>
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <div className="flex justify-between items-baseline">
+                                            <span className="text-2xl font-extrabold text-slate-100">{formatNumber(calculations.breakEvenGalons)}</span>
+                                            <span className="text-xs text-slate-400">galones mensuales</span>
+                                        </div>
+
+                                        <div className="relative pt-1">
+                                            <div className="overflow-hidden h-3 text-xs flex rounded-full bg-slate-800 border border-slate-700/50">
+                                                <div 
+                                                    style={{ width: `${Math.min(100, (volume / calculations.breakEvenGalons) * 100)}%` }}
+                                                    className={`shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center rounded-full transition-all duration-500 ${volume >= calculations.breakEvenGalons ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'}`}
+                                                ></div>
+                                            </div>
+                                            <div className="flex justify-between text-[10px] text-slate-400 mt-1.5 font-semibold">
+                                                <span>Actual: {formatNumber(volume)} gal</span>
+                                                <span className={volume >= calculations.breakEvenGalons ? 'text-emerald-400' : 'text-amber-400 font-bold'}>
+                                                    {volume >= calculations.breakEvenGalons ? '¡Zona de Ganancias!' : 'Zona de Pérdidas'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800 text-[11px] text-slate-300">
+                                        Cada galón despachado deja un margen neto real de <strong className="text-emerald-400">${(calculations.unitMarginNet).toFixed(3)}</strong> para licuar tus costos fijos de **{formatUSD(calculations.totalFixedCosts - tiendaUtilidad)}** mensuales.
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Margins breakdown & Details */}
+                            <div className="p-6 bg-slate-900/60 rounded-2xl border border-slate-800 space-y-4">
+                                <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Estructura Detallada por Combustible</h3>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                                    
+                                    {/* Diésel Premium */}
+                                    <div className="bg-slate-950/40 p-4 rounded-xl border border-slate-800/80 space-y-2">
+                                        <span className="font-bold text-blue-400 block uppercase tracking-wider text-[10px]">Diésel Premium ({dieselRatio}%)</span>
+                                        <ul className="space-y-1.5 text-slate-400">
+                                            <li className="flex justify-between"><span>Volumen:</span> <span className="text-slate-200 font-semibold">{formatNumber(calculations.dieselVol)} gal</span></li>
+                                            <li className="flex justify-between"><span>PVP Sugerido:</span> <span className="text-slate-200">${dieselPvp.toFixed(2)}</span></li>
+                                            <li className="flex justify-between border-t border-slate-800 pt-1.5 font-bold">
+                                                <span>Margen Neto E/S:</span> <span className="text-blue-400">${calculations.uNetDieselPerGal.toFixed(6)}</span>
+                                            </li>
+                                            <li className="flex justify-between font-bold">
+                                                <span>Ganancia Bruta:</span> <span className="text-blue-400">{formatUSD(calculations.grossIncomeDiesel)}</span>
+                                            </li>
+                                        </ul>
+                                    </div>
+
+                                    {/* Gasolina Extra */}
+                                    <div className="bg-slate-950/40 p-4 rounded-xl border border-slate-800/80 space-y-2">
+                                        <span className="font-bold text-emerald-400 block uppercase tracking-wider text-[10px]">Gasolina Extra ({100 - dieselRatio - superRatio}%)</span>
+                                        <ul className="space-y-1.5 text-slate-400">
+                                            <li className="flex justify-between"><span>Volumen:</span> <span className="text-slate-200 font-semibold">{formatNumber(calculations.extraVol)} gal</span></li>
+                                            <li className="flex justify-between"><span>PVP Sugerido:</span> <span className="text-slate-200">${extraPvp.toFixed(2)}</span></li>
+                                            <li className="flex justify-between border-t border-slate-800 pt-1.5 font-bold">
+                                                <span>Margen Neto E/S:</span> <span className="text-emerald-400">${calculations.uNetExtraPerGal.toFixed(6)}</span>
+                                            </li>
+                                            <li className="flex justify-between font-bold">
+                                                <span>Ganancia Bruta:</span> <span className="text-emerald-400">{formatUSD(calculations.grossIncomeExtra)}</span>
+                                            </li>
+                                        </ul>
+                                    </div>
+
+                                    {/* Gasolina Súper */}
+                                    <div className="bg-slate-950/40 p-4 rounded-xl border border-slate-800/80 space-y-2">
+                                        <span className="font-bold text-purple-400 block uppercase tracking-wider text-[10px]">Gasolina Súper ({superRatio}%)</span>
+                                        <ul className="space-y-1.5 text-slate-400">
+                                            <li className="flex justify-between"><span>Volumen:</span> <span className="text-slate-200 font-semibold">{formatNumber(calculations.superVol)} gal</span></li>
+                                            <li className="flex justify-between"><span>PVP Sugerido:</span> <span className="text-slate-200">${superPvp.toFixed(2)}</span></li>
+                                            <li className="flex justify-between border-t border-slate-800 pt-1.5 font-bold">
+                                                <span>Margen Neto E/S:</span> <span className="text-purple-400">${calculations.uNetSuperPerGal.toFixed(6)}</span>
+                                            </li>
+                                            <li className="flex justify-between font-bold">
+                                                <span>Ganancia Bruta:</span> <span className="text-purple-400">{formatUSD(calculations.grossIncomeSuper)}</span>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Seasonal Simulation Monthly Profit Bar Chart */}
+                            <div className="p-6 bg-slate-900/60 rounded-2xl border border-slate-800">
+                                <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-4">
+                                    <div>
+                                        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                                            <Icons.Store /> Proyección Anual Estacionalizada
+                                        </h3>
+                                        <p className="text-xs text-slate-400">Utilidades mensuales simuladas basadas en los despachos históricos reales de Petroecuador</p>
+                                    </div>
+                                    <div className="flex items-center gap-3 text-[10px] font-semibold">
+                                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-emerald-500"></span>Ganancia</span>
+                                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-rose-500"></span>Pérdida</span>
+                                    </div>
+                                </div>
+
+                                {/* Custom Responsive SVG Bar Chart */}
+                                <div className="w-full overflow-x-auto pt-2">
+                                    <div className="min-w-[600px] h-48 relative">
+                                        <svg className="w-full h-full" viewBox="0 0 600 160">
+                                            {/* Center Baseline */}
+                                            <line x1="10" y1="80" x2="590" y2="80" stroke="#475569" strokeWidth="1" strokeDasharray="4 4" />
+
+                                            {seasonalData.map((m, idx) => {
+                                                const x = 30 + idx * 46;
+                                                const heightRatio = 60 / 12000; // max expected range
+                                                const isProfit = m.profit >= 0;
+                                                const barHeight = Math.min(65, Math.abs(m.profit) * heightRatio);
+                                                const y = isProfit ? 80 - barHeight : 80;
+
+                                                return (
+                                                    <g key={m.name} className="group cursor-pointer">
+                                                        {/* Tooltip background anchor */}
+                                                        <rect 
+                                                            x={x - 2} 
+                                                            y={isProfit ? 80 - barHeight - 15 : 80 + barHeight + 5} 
+                                                            width="36" 
+                                                            height="12" 
+                                                            rx="3" 
+                                                            fill="#1e293b" 
+                                                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                                                        />
+                                                        {/* Tooltip text */}
+                                                        <text 
+                                                            x={x + 16} 
+                                                            y={isProfit ? 80 - barHeight - 6 : 80 + barHeight + 14} 
+                                                            fill={isProfit ? '#34d399' : '#f87171'}
+                                                            fontSize="8" 
+                                                            fontWeight="bold"
+                                                            textAnchor="middle" 
+                                                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                                                        >
+                                                            {Math.round(m.profit)}
+                                                        </text>
+
+                                                        {/* Interactive Bar */}
+                                                        <rect 
+                                                            x={x + 4} 
+                                                            y={y} 
+                                                            width="24" 
+                                                            height={Math.max(2, barHeight)} 
+                                                            rx="4" 
+                                                            fill={isProfit ? 'url(#greenGrad)' : 'url(#redGrad)'}
+                                                            className="transition-all duration-500 hover:brightness-125"
+                                                        />
+
+                                                        {/* Volume label */}
+                                                        <text x={x + 16} y="152" fill="#94a3b8" fontSize="8" textAnchor="middle">{m.name}</text>
+                                                        <text x={x + 16} y="160" fill="#475569" fontSize="7" textAnchor="middle">{(m.total/1000).toFixed(0)}k gal</text>
+                                                    </g>
+                                                );
+                                            })}
+
+                                            {/* Definitions for Gradients */}
+                                            <defs>
+                                                <linearGradient id="greenGrad" x1="0" y1="0" x2="0" y2="1">
+                                                    <stop offset="0%" stopColor="#10b981" />
+                                                    <stop offset="100%" stopColor="#047857" />
+                                                </linearGradient>
+                                                <linearGradient id="redGrad" x1="0" y1="0" x2="0" y2="1">
+                                                    <stop offset="0%" stopColor="#f43f5e" />
+                                                    <stop offset="100%" stopColor="#be123c" />
+                                                </linearGradient>
+                                            </defs>
+                                        </svg>
+                                    </div>
+                                </div>
+                                <div className="mt-4 flex flex-col md:flex-row justify-between bg-slate-950/40 p-4 rounded-xl border border-slate-800 text-xs gap-3">
+                                    <div>
+                                        <span className="text-slate-400 block font-semibold uppercase tracking-wider text-[10px]">Resultado Consolidado Anual Proyectado:</span>
+                                        <span className={`text-sm font-extrabold ${seasonalData.reduce((acc, curr) => acc + curr.profit, 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                            {formatUSD(seasonalData.reduce((acc, curr) => acc + curr.profit, 0))} USD / Año
+                                        </span>
+                                    </div>
+                                    <p className="text-[11px] text-slate-400 max-w-sm">
+                                        *Este indicador simula todo el año calculando los gastos fijos e indexando los gastos variables mes a mes según el volumen histórico que importamos de Petroecuador.
+                                    </p>
+                                </div>
+                            </div>
+                        </main>
+                    </div>
+                    
+                    {/* Sticky Footer Info */}
+                    <footer className="bg-slate-950/80 border-t border-slate-800/80 px-6 py-3 text-center text-xs text-slate-400">
+                        © 2026 E/S Zapotal S.A.S. - Diseñado para Dirección Familiar y Análisis de Riesgos Financieros.
+                    </footer>
+                </div>
+            );
+        }
+
+        // Render React Application
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
